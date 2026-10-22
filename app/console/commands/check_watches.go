@@ -22,14 +22,17 @@ func (r *CheckWatches) Description() string {
 
 // Extend The console command extend.
 func (r *CheckWatches) Extend() command.Extend {
-	return command.Extend{Category: "watch"}
+	return command.Extend{Category: "watch", Flags: []command.Flag{
+		&command.BoolFlag{Name: "notify", Usage: "Send Telegram notifications (default: check only)"},
+		&command.StringFlag{Name: "tier", Value: "all", Usage: "all, premium or free"},
+	}}
 }
 
 // Handle Execute the console command.
 func (r *CheckWatches) Handle(ctx console.Context) error {
 	monitor := services.NewWatchMonitorService()
 
-	if err := monitor.CheckActiveWatches(ctx); err != nil {
+	if err := monitor.CheckActiveWatches(ctx, services.CheckOptions{Tier: ctx.Option("tier"), Notify: ctx.OptionBool("notify")}); err != nil {
 		return err
 	}
 

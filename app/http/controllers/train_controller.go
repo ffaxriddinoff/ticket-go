@@ -3,7 +3,6 @@ package controllers
 import (
 	"context"
 	"errors"
-	"log"
 	"strings"
 	"ticket-backend/app/dto"
 	"ticket-backend/app/facades"
@@ -31,14 +30,11 @@ func (r *TrainController) Index(ctx http.Context) http.Response {
 		Lang:     strings.TrimSpace(ctx.Request().Query("lang", "uz")),
 	}
 
-	log.Printf("BEFORE Search: %+v", query)
+	trains, err := r.service.Search(ctx.Context(), query)
+	if errors.Is(err, services.ErrInvalidTrainRoute) {
+		return trainError(ctx, http.StatusUnprocessableEntity, "invalid_route", "Select different valid stations.")
+	}
 
-	trains, err := r.service.Search(ctx, query)
-	log.Printf(
-		"AFTER Search: count=%d err=%v",
-		len(trains),
-		err,
-	)
 	if errors.Is(err, services.ErrInvalidTripDate) {
 		return trainError(
 			ctx,

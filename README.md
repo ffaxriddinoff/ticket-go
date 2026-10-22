@@ -23,11 +23,11 @@ Yo‘nalish va sanani tanlang. Poyezd va joy filterlari bilan kuzatuv yarating.
 
 - Telegram orqali kirish va foydalanuvchi profili.
 - O‘zbekcha, ruscha va inglizcha bekatlar; E-ticket’dan reys qidirish.
-- Kuzatuv yaratish, ro‘yxatini olish, pauza qilish va o‘chirish.
-- Poyezd, vagon turi, joy pozitsiyasi va klass filterlarini saqlash.
-- Faol kuzatuvlarni 4 ta goroutine orqali qo‘lda tekshirish.
+- Kuzatuv yaratish, tahrirlash, pauza/davom ettirish va o‘chirish.
+- Poyezd, plaskart/kupe, pastki/yuqori, bokovoy va tezyurar klass filterlari.
+- Cheklangan goroutine pool: premium — 5 s, free — 60 s; Telegram xabarlari va dedup.
 
-> Loyiha rivojlanmoqda. Avtomatik premium/free tekshiruvi, filterlarga mos joylarni aniqlash va Telegram xabarnomalari keyingi bosqichda ulanadi.
+> Monitoring’ni yoqish, API va filter qoidalari: **[MONITORING.md](MONITORING.md)**.
 
 ## Ishga tushirish
 
@@ -46,8 +46,8 @@ make run
 API: `http://127.0.0.1:8080/api/v1`. Telegram so‘rovlari `Authorization: tma <initData>` header’i bilan yuboriladi.
 
 ```sh
-./artisan watch:check 1   # Bitta kuzatuvni tekshirish
-./artisan check:watches   # Faol kuzatuvlarni tekshirish
+./artisan watch:check 1   # Xabar yubormasdan tekshirish
+./artisan check:watches --tier=free   # Free kuzatuvlarni tekshirish
 make help                # Barcha buyruqlar
 ```
 

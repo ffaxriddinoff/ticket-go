@@ -2,6 +2,7 @@ package eticket
 
 import (
 	"encoding/json"
+	"strings"
 	"ticket-backend/app/dto"
 )
 
@@ -67,21 +68,54 @@ type SubRoute struct {
 }
 
 type Car struct {
-	Type       string     `json:"type"`
-	FreeSeats  int        `json:"freeSeats"`
-	Tariffs    []Tariff   `json:"tariffs"`
-	SeatDetail SeatDetail `json:"seatDetail"`
+	Type       string      `json:"type"`
+	FreeSeats  int         `json:"freeSeats"`
+	Tariffs    []Tariff    `json:"tariffs"`
+	SeatDetail *SeatDetail `json:"seatDetail"`
 }
 
 func (c Car) WagonType() (dto.WagonType, bool) {
-	switch c.Type {
-	case "Plaskartli":
+	switch normalizeName(c.Type) {
+	case "plaskartli", "platskartli", "плацкартный":
 		return dto.WagonTypePlatzkart, true
-	case "Kupe":
+	case "kupe", "купе", "купейный":
 		return dto.WagonTypeCoupe, true
+	case "orindiqli", "сидячий", "эконом", "бизнес", "vip":
+		return dto.WagonTypeSeated, true
+	case "sv", "св":
+		return dto.WagonTypeSV, true
+	case "umumiy", "общий":
+		return dto.WagonTypeGeneral, true
 	default:
 		return "", false
 	}
+}
+
+func (t Train) IsHighSpeed() bool {
+	brand := normalizeName(t.Brand)
+	return strings.Contains(brand, "afrosiyob") || strings.Contains(brand, "афросиёб") ||
+		strings.Contains(brand, "афросиаб") || strings.Contains(brand, "jaloliddin") ||
+		strings.Contains(brand, "jalolladdin") || strings.Contains(brand, "жалолиддин") ||
+		strings.Contains(brand, "джалолиддин")
+}
+
+func (t Tariff) ServiceClass() (string, bool) {
+	code := strings.ToUpper(strings.TrimSpace(t.ClassServiceType))
+	code = strings.NewReplacer("С", "C", "Е", "E", "В", "B", "Б", "B").Replace(code)
+	switch code {
+	case "2E", "2B":
+		return "economy", true
+	case "1C":
+		return "business", true
+	case "1B":
+		return "vip", true
+	default:
+		return "", false
+	}
+}
+
+func normalizeName(value string) string {
+	return strings.NewReplacer("'", "", "’", "", "‘", "", "ʻ", "", "ʼ", "").Replace(strings.ToLower(strings.TrimSpace(value)))
 }
 
 type Tariff struct {

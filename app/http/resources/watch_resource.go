@@ -7,25 +7,38 @@ import (
 )
 
 type WatchResource struct {
-	ID        uint                `json:"id"`
-	UserID    uint                `json:"user_id"`
-	From      string              `json:"from"`
-	To        string              `json:"to"`
-	TripDate  string              `json:"trip_date"`
-	Filters   dto.WatchFiltersDTO `json:"filters"`
-	IsActive  bool                `json:"is_active"`
-	CreatedAt time.Time           `json:"created_at"`
-	UpdatedAt time.Time           `json:"updated_at"`
+	ID             uint                `json:"id"`
+	UserID         uint                `json:"user_id"`
+	From           string              `json:"from"`
+	To             string              `json:"to"`
+	TripDate       string              `json:"trip_date"`
+	Filters        dto.WatchFiltersDTO `json:"filters"`
+	IsActive       bool                `json:"is_active"`
+	LastCheckedAt  *time.Time          `json:"last_checked_at"`
+	LastNotifiedAt *time.Time          `json:"last_notified_at"`
+	LastCheckError *string             `json:"last_check_error"`
+	CreatedAt      time.Time           `json:"created_at"`
+	UpdatedAt      time.Time           `json:"updated_at"`
 }
 
 func NewWatchResource(watch models.Watch) *WatchResource {
 	response := &WatchResource{
-		ID:       watch.ID,
-		UserID:   watch.UserID,
-		From:     watch.From,
-		To:       watch.To,
-		Filters:  watch.Filters,
-		IsActive: watch.IsActive,
+		ID:             watch.ID,
+		UserID:         watch.UserID,
+		From:           watch.From,
+		To:             watch.To,
+		Filters:        watch.Filters,
+		IsActive:       watch.IsActive,
+		LastCheckError: watch.LastCheckError,
+	}
+
+	if watch.LastCheckedAt != nil {
+		value := watch.LastCheckedAt.StdTime().UTC()
+		response.LastCheckedAt = &value
+	}
+	if watch.LastNotifiedAt != nil {
+		value := watch.LastNotifiedAt.StdTime().UTC()
+		response.LastNotifiedAt = &value
 	}
 
 	if watch.TripDate != nil {

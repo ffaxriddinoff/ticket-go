@@ -32,7 +32,7 @@ func init() {
 		// Here you may specify the default timezone for your application.
 		// Example: UTC, Asia/Shanghai
 		// More: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
-		"timezone": config.Env("APP_TIMEZONE", "UTC"),
+		"timezone": config.Env("APP_TIMEZONE", "Asia/Tashkent"),
 
 		// Application Locale Configuration
 		//

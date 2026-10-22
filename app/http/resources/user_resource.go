@@ -3,7 +3,6 @@ package resources
 import (
 	"ticket-backend/app/dto"
 	"ticket-backend/app/models"
-	"time"
 )
 
 func NewUserResource(user models.User) *dto.ProfileResponse {
@@ -26,7 +25,7 @@ func NewUserResource(user models.User) *dto.ProfileResponse {
 		expiresAt := user.SubscriptionExpiresAt.StdTime().UTC()
 		response.SubscriptionExpiresAt = &expiresAt
 		response.HasActiveSubscription =
-			user.PlanID != nil && expiresAt.After(time.Now())
+			user.HasActiveSubscription()
 	}
 
 	return response

@@ -8,6 +8,7 @@ require (
 	github.com/goravel/openai v1.18.0
 	github.com/goravel/postgres v1.18.0
 	github.com/telegram-mini-apps/init-data-golang v1.5.0
+	golang.org/x/sync v0.21.0
 )
 
 require (
@@ -145,7 +146,6 @@ require (
 	golang.org/x/exp v0.0.0-20260611194520-c48552f49976 // indirect
 	golang.org/x/mod v0.37.0 // indirect
 	golang.org/x/net v0.56.0 // indirect
-	golang.org/x/sync v0.21.0 // indirect
 	golang.org/x/sys v0.46.0 // indirect
 	golang.org/x/term v0.44.0 // indirect
 	golang.org/x/text v0.38.0 // indirect

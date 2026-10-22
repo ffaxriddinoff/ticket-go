@@ -29,8 +29,6 @@ func Web() {
 	facades.Route().Get("/api/health", healthController.Health)
 	facades.Route().Get("/api/ready", healthController.Ready)
 
-	facades.Route().Get("/users", userController.Index)
-
 	facades.Route().Middleware(&middleware.TelegramAuth{}).Prefix("/api/v1").Group(func(router route.Router) {
 		router.Get("/me", userController.Me)
 
@@ -39,20 +37,11 @@ func Web() {
 
 		router.Get("/watches", watchController.Index)
 		router.Post("/watches", watchController.Store)
+		router.Get("/watches/{id}", watchController.Show)
+		router.Patch("/watches/{id}", watchController.Update)
 		router.Patch("/watches/{id}/pause", watchController.Pause)
 		router.Patch("/watches/{id}/resume", watchController.Resume)
 		router.Delete("/watches/{id}", watchController.Destroy)
 	})
 
-	//facades.Route().
-	//	Middleware(&middleware.TelegramAuth{}).
-	//	Get("/api/v1/me", userController.Me)
-	//
-	//facades.Route().
-	//	Middleware(&middleware.TelegramAuth{}).
-	//	Get("/api/v1/watches", watchController.Index)
-	//
-	//facades.Route().
-	//	Middleware(&middleware.TelegramAuth{}).
-	//	Delete("/api/v1/watches/{id}", watchController.Destroy)
 }

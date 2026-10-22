@@ -68,7 +68,7 @@ func (s *UserService) Profile(
 
 	user = models.User{}
 
-	if err := orm.Query().
+	if err := orm.Query().With("Plan").
 		Where("telegram_id", identity.TelegramID).
 		FirstOrFail(&user); err != nil {
 		return nil, err

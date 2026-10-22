@@ -35,13 +35,13 @@ func (r *CreateWatchRequest) Rules(ctx http.Context) map[string]any {
 		"filters.zone":     "required|string|in:all,no_side",
 
 		"filters.trains":   "list",
-		"filters.trains.*": "required|string|max:100",
+		"filters.trains.*": "sometimes|required|string|max:100",
 
 		"filters.classes":   "list",
-		"filters.classes.*": "string|max:100",
+		"filters.classes.*": "sometimes|required|string|in:economy,business,vip",
 
 		"filters.wagon_types":   "sometimes|list",
-		"filters.wagon_types.*": "sometimes|string|in:seated,platzkart,coupe,lux,soft,sv,general",
+		"filters.wagon_types.*": "sometimes|required|string|in:platzkart,coupe",
 	}
 }
 func (r *CreateWatchRequest) Messages(ctx http.Context) map[string]string {

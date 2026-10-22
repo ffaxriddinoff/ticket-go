@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"errors"
 	"strconv"
 	"ticket-backend/app/dto"
@@ -8,6 +9,7 @@ import (
 	"ticket-backend/app/http/middleware"
 	"ticket-backend/app/http/requests"
 	"ticket-backend/app/http/resources"
+	"ticket-backend/app/models"
 	"ticket-backend/app/services"
 
 	"github.com/goravel/framework/contracts/http"
@@ -19,385 +21,151 @@ type WatchController struct {
 }
 
 func NewWatchController() *WatchController {
-	return &WatchController{
-		userService:  services.NewUserService(),
-		watchService: services.NewWatchService(),
-	}
+	return &WatchController{userService: services.NewUserService(), watchService: services.NewWatchService()}
 }
 
 func (c *WatchController) Index(ctx http.Context) http.Response {
-	identity, ok := middleware.TelegramIdentityFromContext(ctx)
-	if !ok {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Telegram authentication is required.",
-		)
+	user, response := c.owner(ctx)
+	if response != nil {
+		return response
 	}
-	//identity := dto.TelegramIdentity{
-	//	TelegramID:  590924106,
-	//	Username:    "qodirovfaxriddin",
-	//	DisplayName: "Faxa",
-	//}
-
-	user, err := c.userService.Profile(ctx.Context(), identity)
-	if errors.Is(err, services.ErrInvalidIdentity) {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Invalid Telegram identity.",
-		)
-	}
-
-	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("Resolve watch owner: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not load user profile.",
-		)
-	}
-
 	watches, err := c.watchService.List(ctx.Context(), user.ID)
 	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("List watches: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not load watches.",
-		)
+		return c.failure(ctx, "List watches", err)
 	}
+	return ctx.Response().Json(http.StatusOK, http.Json{"data": resources.NewWatchCollection(watches)})
+}
 
-	return ctx.Response().Json(http.StatusOK, http.Json{
-		"data": resources.NewWatchCollection(watches),
-	})
+func (c *WatchController) Show(ctx http.Context) http.Response {
+	user, response := c.owner(ctx)
+	if response != nil {
+		return response
+	}
+	id, response := watchID(ctx)
+	if response != nil {
+		return response
+	}
+	watch, err := c.watchService.Find(ctx.Context(), user.ID, id)
+	if err != nil {
+		return c.failure(ctx, "Load watch", err)
+	}
+	return ctx.Response().Json(http.StatusOK, http.Json{"data": resources.NewWatchResource(*watch)})
 }
 
 func (c *WatchController) Store(ctx http.Context) http.Response {
-	identity, ok := middleware.TelegramIdentityFromContext(ctx)
-	if !ok {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Telegram authentication is required.",
-		)
+	user, response := c.owner(ctx)
+	if response != nil {
+		return response
 	}
-	//identity := dto.TelegramIdentity{
-	//	TelegramID:  590924106,
-	//	Username:    "qodirovfaxriddin",
-	//	DisplayName: "Faxa",
-	//}
-
-	var request requests.CreateWatchRequest
-	validationErrors, err := ctx.Request().ValidateRequest(&request)
+	input, response := watchInput(ctx)
+	if response != nil {
+		return response
+	}
+	watch, err := c.watchService.Create(ctx.Context(), user.ID, input)
 	if err != nil {
-		return watchError(
-			ctx,
-			http.StatusBadRequest,
-			"invalid_request",
-			"Could not read request data.",
-		)
+		return c.failure(ctx, "Create watch", err)
 	}
+	return ctx.Response().Json(http.StatusCreated, http.Json{"data": resources.NewWatchResource(*watch)})
+}
 
-	if validationErrors != nil {
-		return ctx.Response().Json(http.StatusUnprocessableEntity, http.Json{
-			"error": http.Json{
-				"code":    "validation_failed",
-				"message": "Please check the submitted fields.",
-				"fields":  validationErrors.All(),
-			},
-		})
+func (c *WatchController) Update(ctx http.Context) http.Response {
+	user, response := c.owner(ctx)
+	if response != nil {
+		return response
 	}
-
-	user, err := c.userService.Profile(ctx.Context(), identity)
-	if errors.Is(err, services.ErrInvalidIdentity) {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Invalid Telegram identity.",
-		)
+	id, response := watchID(ctx)
+	if response != nil {
+		return response
 	}
-
+	input, response := watchInput(ctx)
+	if response != nil {
+		return response
+	}
+	watch, err := c.watchService.Update(ctx.Context(), user.ID, id, input)
 	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("Resolve watch owner: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not load user profile.",
-		)
+		return c.failure(ctx, "Update watch", err)
 	}
-
-	watch, err := c.watchService.Create(
-		ctx.Context(),
-		user.ID,
-		dto.CreateWatchDTO{
-			From:     request.From,
-			To:       request.To,
-			TripDate: request.TripDate,
-			Filters:  request.Filters,
-		},
-	)
-
-	if errors.Is(err, services.ErrInvalidTripDate) {
-		return watchError(
-			ctx,
-			http.StatusUnprocessableEntity,
-			"invalid_trip_date",
-			"Invalid trip date.",
-		)
-	}
-
-	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("Create watch: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not create watch.",
-		)
-	}
-
-	return ctx.Response().Json(http.StatusCreated, http.Json{
-		"data": resources.NewWatchResource(*watch),
-	})
+	return ctx.Response().Json(http.StatusOK, http.Json{"data": resources.NewWatchResource(*watch)})
 }
 
 func (c *WatchController) Pause(ctx http.Context) http.Response {
-	identity, ok := middleware.TelegramIdentityFromContext(ctx)
-	if !ok {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Telegram authentication is required.",
-		)
-	}
-	//identity := dto.TelegramIdentity{
-	//	TelegramID:  590924106,
-	//	Username:    "qodirovfaxriddin",
-	//	DisplayName: "Faxa",
-	//}
-
-	watchID, err := strconv.ParseUint(ctx.Request().Route("id"), 10, 63)
-	if err != nil || watchID == 0 {
-		return watchError(
-			ctx,
-			http.StatusBadRequest,
-			"invalid_watch_id",
-			"Invalid watch ID.",
-		)
-	}
-
-	user, err := c.userService.Profile(ctx.Context(), identity)
-	if errors.Is(err, services.ErrInvalidIdentity) {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Invalid Telegram identity.",
-		)
-	}
-
-	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("Resolve watch owner: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not load user profile.",
-		)
-	}
-
-	err = c.watchService.Pause(
-		ctx.Context(),
-		user.ID,
-		uint(watchID),
-	)
-
-	if errors.Is(err, services.ErrWatchNotFound) {
-		return watchError(
-			ctx,
-			http.StatusNotFound,
-			"watch_not_found",
-			"Watch not found.",
-		)
-	}
-	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("Pause watch: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not pause watch.",
-		)
-	}
-
-	return ctx.Response().NoContent(http.StatusNoContent)
+	return c.change(ctx, "Pause watch", c.watchService.Pause)
 }
-
 func (c *WatchController) Resume(ctx http.Context) http.Response {
-	identity, ok := middleware.TelegramIdentityFromContext(ctx)
-	if !ok {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Telegram authentication is required.",
-		)
-	}
-	//identity := dto.TelegramIdentity{
-	//	TelegramID:  590924106,
-	//	Username:    "qodirovfaxriddin",
-	//	DisplayName: "Faxa",
-	//}
-
-	watchID, err := strconv.ParseUint(ctx.Request().Route("id"), 10, 63)
-	if err != nil || watchID == 0 {
-		return watchError(
-			ctx,
-			http.StatusBadRequest,
-			"invalid_watch_id",
-			"Invalid watch ID.",
-		)
-	}
-
-	user, err := c.userService.Profile(ctx.Context(), identity)
-	if errors.Is(err, services.ErrInvalidIdentity) {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Invalid Telegram identity.",
-		)
-	}
-
-	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("Resolve watch owner: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not load user profile.",
-		)
-	}
-
-	err = c.watchService.Resume(ctx.Context(), user.ID, uint(watchID))
-
-	if errors.Is(err, services.ErrWatchNotFound) {
-		return watchError(
-			ctx,
-			http.StatusNotFound,
-			"watch_not_found",
-			"Watch not found.",
-		)
-	}
-	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("Pause watch: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not pause watch.",
-		)
-	}
-
-	return ctx.Response().NoContent(http.StatusNoContent)
+	return c.change(ctx, "Resume watch", c.watchService.Resume)
 }
-
 func (c *WatchController) Destroy(ctx http.Context) http.Response {
-	identity, ok := middleware.TelegramIdentityFromContext(ctx)
-	if !ok {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Invalid Telegram authentication.",
-		)
-	}
+	return c.change(ctx, "Delete watch", c.watchService.Delete)
+}
 
-	watchID, err := strconv.ParseUint(ctx.Request().Route("id"), 10, 63)
-	if err != nil || watchID == 0 {
-		return watchError(
-			ctx,
-			http.StatusBadRequest,
-			"invalid_watch_id",
-			"Invalid watch ID.",
-		)
+func (c *WatchController) change(ctx http.Context, operation string, action func(context.Context, uint, uint) error) http.Response {
+	user, response := c.owner(ctx)
+	if response != nil {
+		return response
 	}
-
-	user, err := c.userService.Profile(ctx.Context(), identity)
-	if errors.Is(err, services.ErrInvalidIdentity) {
-		return watchError(
-			ctx,
-			http.StatusUnauthorized,
-			"unauthorized",
-			"Invalid Telegram authentication.",
-		)
+	id, response := watchID(ctx)
+	if response != nil {
+		return response
 	}
-	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("Resolve watch owner: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not load user profile.",
-		)
+	if err := action(ctx.Context(), user.ID, id); err != nil {
+		return c.failure(ctx, operation, err)
 	}
-
-	err = c.watchService.Delete(ctx.Context(), user.ID, uint(watchID))
-	if errors.Is(err, services.ErrWatchNotFound) {
-		return watchError(
-			ctx,
-			http.StatusNotFound,
-			"watch_not_found",
-			"Watch not found.",
-		)
-	}
-	if err != nil {
-		facades.Log().WithContext(ctx.Context()).
-			Errorf("Delete watch: %v", err)
-
-		return watchError(
-			ctx,
-			http.StatusInternalServerError,
-			"internal_error",
-			"Could not delete watch.",
-		)
-	}
-
 	return ctx.Response().NoContent(http.StatusNoContent)
 }
 
-func watchError(ctx http.Context, status int, code string, message string) http.Response {
-	return ctx.Response().Json(status, http.Json{
-		"error": http.Json{
-			"code":    code,
-			"message": message,
-		},
-	})
+func (c *WatchController) owner(ctx http.Context) (*models.User, http.Response) {
+	identity, ok := middleware.TelegramIdentityFromContext(ctx)
+	if !ok {
+		return nil, watchError(ctx, http.StatusUnauthorized, "unauthorized", "Telegram authentication is required.")
+	}
+	user, err := c.userService.Profile(ctx.Context(), identity)
+	if errors.Is(err, services.ErrInvalidIdentity) {
+		return nil, watchError(ctx, http.StatusUnauthorized, "unauthorized", "Invalid Telegram identity.")
+	}
+	if err != nil {
+		return nil, c.failure(ctx, "Resolve watch owner", err)
+	}
+	return user, nil
+}
+
+func watchID(ctx http.Context) (uint, http.Response) {
+	id, err := strconv.ParseUint(ctx.Request().Route("id"), 10, strconv.IntSize)
+	if err != nil || id == 0 {
+		return 0, watchError(ctx, http.StatusBadRequest, "invalid_watch_id", "Invalid watch ID.")
+	}
+	return uint(id), nil
+}
+
+func watchInput(ctx http.Context) (dto.CreateWatchDTO, http.Response) {
+	var request requests.CreateWatchRequest
+	fields, err := ctx.Request().ValidateRequest(&request)
+	if err != nil {
+		return dto.CreateWatchDTO{}, watchError(ctx, http.StatusBadRequest, "invalid_request", "Could not read request data.")
+	}
+	if fields != nil {
+		return dto.CreateWatchDTO{}, ctx.Response().Json(http.StatusUnprocessableEntity, http.Json{"error": http.Json{
+			"code": "validation_failed", "message": "Please check the submitted fields.", "fields": fields.All(),
+		}})
+	}
+	return dto.CreateWatchDTO{From: request.From, To: request.To, TripDate: request.TripDate, Filters: request.Filters}, nil
+}
+
+func (c *WatchController) failure(ctx http.Context, operation string, err error) http.Response {
+	switch {
+	case errors.Is(err, services.ErrWatchNotFound):
+		return watchError(ctx, http.StatusNotFound, "watch_not_found", "Watch not found.")
+	case errors.Is(err, services.ErrInvalidTripDate):
+		return watchError(ctx, http.StatusUnprocessableEntity, "invalid_trip_date", "Select a valid trip date.")
+	case errors.Is(err, services.ErrInvalidTrainRoute):
+		return watchError(ctx, http.StatusUnprocessableEntity, "invalid_route", "Select different valid stations.")
+	case errors.Is(err, services.ErrInvalidWatchFilters):
+		return watchError(ctx, http.StatusUnprocessableEntity, "invalid_filters", "Invalid watch filters.")
+	default:
+		facades.Log().WithContext(ctx.Context()).Errorf("%s: %v", operation, err)
+		return watchError(ctx, http.StatusInternalServerError, "internal_error", "Could not complete the watch request.")
+	}
+}
+
+func watchError(ctx http.Context, status int, code, message string) http.Response {
+	return ctx.Response().Json(status, http.Json{"error": http.Json{"code": code, "message": message}})
 }

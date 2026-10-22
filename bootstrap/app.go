@@ -9,8 +9,11 @@ import (
 )
 
 func Boot() contractsfoundation.Application {
+	watchSchedule := &WatchSchedule{}
 	return foundation.Setup().
 		WithCommands(Commands).
+		WithSchedule(watchSchedule.Events).
+		WithRunners(watchSchedule.Runners).
 		WithMigrations(Migrations).
 		WithRouting(func() {
 			routes.Web()

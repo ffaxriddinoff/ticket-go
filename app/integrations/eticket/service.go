@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 )
 
@@ -49,12 +50,12 @@ func (c *Client) SearchTrains(
 
 	var result SearchResponseDto
 
-	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+	if err := json.NewDecoder(io.LimitReader(response.Body, 8<<20)).Decode(&result); err != nil {
 		return nil, fmt.Errorf("eticket: parse search response: %w", err)
 	}
 
 	if result.Error != nil {
-		return nil, fmt.Errorf("eticket: Api error: %s", string(*result.Error))
+		return nil, errors.New("eticket: upstream returned an API error")
 	}
 
 	if result.Data == nil {

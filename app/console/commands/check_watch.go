@@ -24,7 +24,9 @@ func (r *CheckWatch) Description() string {
 
 // Extend The console command extend.
 func (r *CheckWatch) Extend() command.Extend {
-	return command.Extend{Category: "watch"}
+	return command.Extend{Category: "watch", Flags: []command.Flag{
+		&command.BoolFlag{Name: "notify", Usage: "Send Telegram notifications (default: check only)"},
+	}}
 }
 
 // Handle Execute the console command.
@@ -47,7 +49,7 @@ func (r *CheckWatch) Handle(ctx console.Context) error {
 
 	monitor := services.NewWatchMonitorService()
 
-	if err := monitor.CheckWatch(ctx, uint(watchID)); err != nil {
+	if err := monitor.CheckWatch(ctx, uint(watchID), services.CheckOptions{Notify: ctx.OptionBool("notify")}); err != nil {
 		return err
 	}
 

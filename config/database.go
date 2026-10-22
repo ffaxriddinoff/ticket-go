@@ -45,7 +45,7 @@ func init() {
 					strings.ReplaceAll(
 						url.Values{
 							"sslmode":     {"disable"},
-							"timezone":    {config.EnvString("APP_TIMEZONE", "UTC")},
+							"timezone":    {config.EnvString("APP_TIMEZONE", "Asia/Tashkent")},
 							"search_path": {config.EnvString("DB_SCHEMA", "public")},
 						}.Encode(),
 						"%2F",

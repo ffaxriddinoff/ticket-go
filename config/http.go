@@ -28,7 +28,7 @@ func init() {
 		// HTTP Port
 		"port": config.Env("APP_PORT", "3000"),
 		// HTTP Timeout, default is 3 seconds
-		"request_timeout": 10,
+		"request_timeout": config.Env("HTTP_REQUEST_TIMEOUT", 15),
 		// HTTPS Configuration
 		"tls": map[string]any{
 			// HTTPS Host

@@ -17,12 +17,13 @@ func NewClient() *Client {
 
 	baseUrl := config.GetString("eticket.base_url")
 
-	timeout := config.GetInt("eticket.timeout", 10)
+	timeout := min(30, max(1, config.GetInt("eticket.timeout", 10)))
 
 	return &Client{
 		baseUrl: strings.TrimRight(baseUrl, "/"),
 		httpClient: &http.Client{
-			Timeout: time.Duration(timeout) * time.Second,
+			Timeout:       time.Duration(timeout) * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
 }

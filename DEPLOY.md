@@ -48,6 +48,7 @@ Quyidagi qiymatlarni sozlang; DB ma’lumotlari serverdagi PostgreSQL bazangizni
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
+APP_TIMEZONE=Asia/Tashkent
 APP_URL=https://bilet.amusoft.uz
 APP_HOST=127.0.0.1
 APP_PORT=8080
@@ -117,11 +118,11 @@ Ishga tushiring va server yoqilganda avtomatik boshlanishini yoqing:
 sudo systemctl daemon-reload
 sudo systemctl enable --now ticket-backend.service
 sudo systemctl status ticket-backend.service --no-pager
-curl --fail http://127.0.0.1:8080/health
-curl --fail http://127.0.0.1:8080/ready
+curl --fail http://127.0.0.1:8080/api/health
+curl --fail http://127.0.0.1:8080/api/ready
 ```
 
-`/health` jarayonni, `/ready` esa bazaga ulanish va zarur jadvallarni tekshiradi. Jarayon chiqargan loglar uchun `sudo journalctl -u ticket-backend.service -n 100 -f`; Goravel fayl loglari `storage/logs/` ichida.
+`/api/health` jarayonni, `/api/ready` esa bazaga ulanish va zarur jadvallarni tekshiradi. Jarayon chiqargan loglar uchun `sudo journalctl -u ticket-backend.service -n 100 -f`; Goravel fayl loglari `storage/logs/` ichida.
 
 ## 5. Keyingi deploylar
 
@@ -144,3 +145,7 @@ make restart
 `deploy.mk` Git’dan chiqarilgan. Boshqa kompyuterda `make setup-deploy` orqali yarating. Undagi papka yoki xizmat nomini o‘zgartirsangiz, systemd faylidagi tegishli qiymatlarni ham moslang.
 
 Goravel binari bilan birga kerakli kataloglar ham yuklanadi: [Goravel compile](https://docs.goravel.dev/getting-started/compile.html). Xizmatning avtomatik qayta ishga tushishi: [systemd.service](https://manpages.ubuntu.com/manpages/noble/man5/systemd.service.5.html).
+
+## Watch monitoring
+
+Migratsiyadan keyin `.env`da `WATCH_MONITOR_ENABLED=true` qiling va xizmatni qayta ishga tushiring. Premium/free jadvali shu jarayonda ishlaydi. To‘liq sozlash, xavfsiz qo‘lda tekshirish va loglar: [MONITORING.md](MONITORING.md).
