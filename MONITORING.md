@@ -104,6 +104,30 @@ Xabar yuborish kerak bo‘lsa alohida yoqing:
 
 `watch checked: ... total=... matched=... seats=... notify=...`, `watch notification sent` va `watch check failed` loglari orqali tekshiring. E-ticket/Telegram xatosi boshqa watch’larning tekshiruvini to‘xtatmaydi. Jarayon yopilganda tekshiruv context’lari bekor qilinadi. Crash’dan keyin muddati o‘tgan lease navbatdagi batchda olinadi.
 
+## Tekshiruvlar statistikasi
+
+Yangi binarni yuklagandan so‘ng `artisan migrate` bajaring. `20261025000001_add_monitoring_stats` migratsiyasi `watches.success_count`, `watches.fail_count` va umumiy hisob uchun `monitoring_stats` jadvalidagi bitta qatorni yaratadi.
+
+```sh
+# Umumiy hisob
+./ticket-backend artisan monitor:stats
+
+# Bitta watch hisobi, uning oxirgi tekshiruv vaqti va mavjud xatosi
+./ticket-backend artisan monitor:stats --watch=12
+```
+
+Komanda bazani o‘qiydi; E-ticket tekshiruvi yoki Telegram xabari yuborishni boshlamaydi. Jadval o‘chiq turganda ham statistikani ko‘rish mumkin. Sana/vaqtlar `APP_TIMEZONE` bilan ko‘rsatiladi.
+
+- **Jami** = success + fail; faqat yakunlangan, hali ham amaldagi watch sozlamalariga tegishli tekshiruvlar hisoblanadi.
+- **Success** — E-ticket javobi va filterlar xatosiz qayta ishlangan, kerak bo‘lsa Telegram xabari muvaffaqiyatli yuborilgan. Mos joy yo‘qligi ham success. Takroriy xabar yoki Telegram retry muddati sabab yuborish o‘tkazib yuborilgan muvaffaqiyatli qidiruv ham success.
+- **Fail** — boshlangan qidiruv/filter/Telegram bosqichida xato, timeout yoki panic. Telegram xatosi bitta fail sifatida sanaladi.
+- Pauza, o‘tgan safar sanasi, band lease yoki tier mos kelmagani sabab o‘tkazib yuborilgan watch hisoblanmaydi. Jarayon yopilishi sabab `context.Canceled` bilan bekor qilingan, shuningdek ish davomida pauza/tahrir/o‘chirish bilan eskirgan tekshiruvlar ham hisobga kirmaydi.
+- Bir xil yo‘nalishdagi watch’lar javobni birgalikda ishlatsa ham, har bir watch alohida sanaladi. Bu E-ticket’ga yuborilgan HTTP so‘rovlari soni emas. Qo‘lda `watch:check` va `check:watches` ham shu hisobga kiradi.
+- Watch va umumiy hisob bir tranzaksiyada SQL orqali atomik oshiriladi. Pauza/davom/tahrir hisobni o‘chirmaydi. Watch o‘chirilganda umumiy statistika saqlanadi; shu sabab umumiy hisob qolgan watch’lar yig‘indisidan katta bo‘lishi mumkin.
+- Hisob migratsiya qo‘llangan vaqtdan noldan boshlanadi; oldingi loglardan tarix tiklanmaydi. Restartdan keyin saqlanadi. Baza ishlamasa yoki jarayon natijani yozishdan oldin majburan o‘ldirilsa, yozilmagan tekshiruvni hisoblash imkoni yo‘q; bunday xatolar logda qoladi.
+
+Watch API javoblariga `success_count`, `fail_count`, `total_checks` ham qo‘shilgan. Umumiy hisobga ochiq HTTP endpoint qo‘shilmagan; hozircha uni serverdagi Artisan komandasi orqali ko‘rasiz.
+
 ## Takroriy xabar va parallel o‘zgarishlar
 
 - Mos poyezd/vagon/klass to‘plamining hash’i bazada saqlanadi. Tartib o‘zgarishi, faqat narx yoki joylar soni o‘zgarishi yangi xabar chiqarmaydi.

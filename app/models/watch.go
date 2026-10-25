@@ -24,6 +24,12 @@ type Watch struct {
 	LastNotifiedAt          *carbon.DateTime
 	NotificationRetryAt     *carbon.DateTime
 	LastCheckError          *string
+	SuccessCount            uint64
+	FailCount               uint64
 
 	User *User `gorm:"foreignKey:UserID"`
+}
+
+func (watch Watch) TotalChecks() uint64 {
+	return watch.SuccessCount + watch.FailCount
 }

@@ -17,6 +17,9 @@ type WatchResource struct {
 	LastCheckedAt  *time.Time          `json:"last_checked_at"`
 	LastNotifiedAt *time.Time          `json:"last_notified_at"`
 	LastCheckError *string             `json:"last_check_error"`
+	SuccessCount   uint64              `json:"success_count"`
+	FailCount      uint64              `json:"fail_count"`
+	TotalChecks    uint64              `json:"total_checks"`
 	CreatedAt      time.Time           `json:"created_at"`
 	UpdatedAt      time.Time           `json:"updated_at"`
 }
@@ -30,6 +33,9 @@ func NewWatchResource(watch models.Watch) *WatchResource {
 		Filters:        watch.Filters,
 		IsActive:       watch.IsActive,
 		LastCheckError: watch.LastCheckError,
+		SuccessCount:   watch.SuccessCount,
+		FailCount:      watch.FailCount,
+		TotalChecks:    watch.TotalChecks(),
 	}
 
 	if watch.LastCheckedAt != nil {

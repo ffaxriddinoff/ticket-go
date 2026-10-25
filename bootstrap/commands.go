@@ -10,5 +10,6 @@ func Commands() []console.Command {
 	return []console.Command{
 		&commands.CheckWatch{},
 		&commands.CheckWatches{},
+		&commands.MonitorStats{},
 	}
 }

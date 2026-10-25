@@ -14,5 +14,6 @@ func Migrations() []schema.Migration {
 		&migrations.M20261010151813CreateWatchesTable{},
 		&migrations.M20261015114449AddMonitoringToWatchesTable{},
 		&migrations.M20261021000001AddWatchNotificationState{},
+		&migrations.M20261025000001AddMonitoringStats{},
 	}
 }

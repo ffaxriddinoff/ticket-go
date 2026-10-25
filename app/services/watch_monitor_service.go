@@ -96,15 +96,25 @@ func (s *WatchMonitorService) checkWatch(ctx context.Context, watchID uint, opti
 		return nil
 	}
 	var watch models.Watch
+	attempted, recorded := false, false
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			checkErr = fmt.Errorf("watch %d: panic: %v", watchID, recovered)
 			facades.Log().WithContext(ctx).Errorf("watch panic: watch_id=%d stack=%s", watchID, debug.Stack())
 		}
+		if recorded {
+			return
+		}
 		// Cleanup must still run if the request timed out. The token prevents an old
 		// worker from releasing a newer worker's lease after a restart/edit.
 		cleanup, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
+		if attempted && checkErr != nil && !errors.Is(checkErr, context.Canceled) {
+			if err := s.recordFailedCheck(cleanup, watch, token, option, checkErr); err != nil {
+				facades.Log().Errorf("watch statistics failed: watch_id=%d error=%v", watchID, err)
+				checkErr = errors.Join(checkErr, err)
+			}
+		}
 		values := map[string]any{"check_token": nil, "check_expires_at": nil}
 		if checkErr != nil {
 			message := string([]rune(checkErr.Error())[:min(500, len([]rune(checkErr.Error())))])
@@ -124,6 +134,7 @@ func (s *WatchMonitorService) checkWatch(ctx context.Context, watchID uint, opti
 	if !watchTierMatches(*watch.User, option.Tier) {
 		return nil
 	}
+	attempted = true
 	trains, err := s.searchTrains(ctx, watch)
 	if err != nil {
 		return fmt.Errorf("watch %d: search: %w", watchID, err)
@@ -144,18 +155,19 @@ func (s *WatchMonitorService) checkWatch(ctx context.Context, watchID uint, opti
 			return err
 		}
 	}
-	return s.finishCheck(ctx, watch, token, selected, option)
+	recorded, checkErr = s.finishCheck(ctx, watch, token, selected, option)
+	return checkErr
 }
 
-func (s *WatchMonitorService) finishCheck(ctx context.Context, snapshot models.Watch, token string, trains []eticket.Train, option CheckOptions) error {
+func (s *WatchMonitorService) finishCheck(ctx context.Context, snapshot models.Watch, token string, trains []eticket.Train, option CheckOptions) (bool, error) {
 	var sendErr error
+	recorded := false
 	err := facades.Orm().WithContext(ctx).Transaction(func(tx orm.Query) error {
 		var current models.Watch
 		if err := tx.Where("id", snapshot.ID).LockForUpdate().First(&current); err != nil {
 			return err
 		}
-		if current.ID == 0 || !current.IsActive || current.Revision != snapshot.Revision || current.CheckToken == nil || *current.CheckToken != token ||
-			current.TripDate == nil || current.TripDate.ToDateString() < carbon.Now().ToDateString() || current.CheckExpiresAt == nil || current.CheckExpiresAt.StdTime().Before(time.Now()) {
+		if !canFinishWatchCheck(current, snapshot, token) {
 			return nil
 		}
 		var user models.User
@@ -168,7 +180,12 @@ func (s *WatchMonitorService) finishCheck(ctx context.Context, snapshot models.W
 		// The departure may have passed while waiting for the Telegram rate limiter.
 		trains = upcomingTrains(trains)
 		fingerprint := availabilityFingerprint(trains)
-		values := map[string]any{"last_checked_at": carbon.NewDateTime(carbon.Now())}
+		// Releasing the token in the same transaction as the counters also keeps
+		// the failure cleanup from counting again if a commit response is lost.
+		values := map[string]any{
+			"last_checked_at": carbon.NewDateTime(carbon.Now()),
+			"check_token":     nil, "check_expires_at": nil,
+		}
 		if current.NotificationRetryAt == nil {
 			values["last_check_error"] = nil
 		}
@@ -203,10 +220,55 @@ func (s *WatchMonitorService) finishCheck(ctx context.Context, snapshot models.W
 				}
 			}
 		}
-		_, err := tx.Model(&models.Watch{}).Where("id", current.ID).Update(values)
-		return err
+		if _, err := tx.Model(&models.Watch{}).Where("id", current.ID).Update(values); err != nil {
+			return err
+		}
+		if err := incrementWatchCheckStats(tx, current.ID, sendErr == nil); err != nil {
+			return err
+		}
+		recorded = true
+		return nil
 	})
-	return errors.Join(err, sendErr)
+	// A Telegram error is already counted inside the committed transaction; the
+	// deferred failure handler must not count it a second time.
+	return recorded && err == nil, errors.Join(err, sendErr)
+}
+
+func canFinishWatchCheck(current, snapshot models.Watch, token string) bool {
+	return current.ID != 0 && current.IsActive && current.Revision == snapshot.Revision &&
+		current.CheckToken != nil && *current.CheckToken == token && current.TripDate != nil &&
+		current.TripDate.ToDateString() >= carbon.Now().ToDateString() && current.CheckExpiresAt != nil &&
+		current.CheckExpiresAt.StdTime().After(time.Now())
+}
+
+// Search errors, timeouts and panics arrive here with a fresh context, because
+// the original check context may have expired. Stale/paused/deleted checks skip
+// both counters, just as they skip notifications.
+func (s *WatchMonitorService) recordFailedCheck(ctx context.Context, snapshot models.Watch, token string, option CheckOptions, checkErr error) error {
+	return facades.Orm().WithContext(ctx).Transaction(func(tx orm.Query) error {
+		var current models.Watch
+		if err := tx.Where("id", snapshot.ID).LockForUpdate().First(&current); err != nil {
+			return err
+		}
+		if !canFinishWatchCheck(current, snapshot, token) {
+			return nil
+		}
+		var user models.User
+		if err := tx.With("Plan").Where("id", current.UserID).First(&user); err != nil {
+			return err
+		}
+		if user.ID == 0 || !watchTierMatches(user, option.Tier) {
+			return nil
+		}
+		message := []rune(checkErr.Error())
+		if _, err := tx.Model(&models.Watch{}).Where("id", current.ID).Update(map[string]any{
+			"check_token": nil, "check_expires_at": nil,
+			"last_check_error": string(message[:min(500, len(message))]),
+		}); err != nil {
+			return err
+		}
+		return incrementWatchCheckStats(tx, current.ID, false)
+	})
 }
 
 // A two-second cache coalesces identical searches within a batch, and expires
