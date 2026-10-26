@@ -38,6 +38,9 @@ func (r *HealthController) Ready(ctx http.Context) http.Response {
                 AND to_regclass('monitoring_stats') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM monitoring_stats WHERE id = 1)
                 AND EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = current_schema() AND table_name = 'users'
+                    AND column_name = 'is_admin')
+                AND EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = current_schema() AND table_name = 'watches'
                     AND column_name = 'notification_fingerprint')
                 AND (SELECT COUNT(*) FROM information_schema.columns

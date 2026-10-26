@@ -13,6 +13,7 @@ type User struct {
 	TelegramID            int64
 	Username              *string
 	DisplayName           string
+	IsAdmin               bool
 	PlanID                *uint
 	SubscriptionExpiresAt *carbon.DateTime
 

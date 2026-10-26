@@ -11,5 +11,7 @@ func Commands() []console.Command {
 		&commands.CheckWatch{},
 		&commands.CheckWatches{},
 		&commands.MonitorStats{},
+		&commands.AdminAccess{},
+		&commands.AdminAccess{Revoke: true},
 	}
 }

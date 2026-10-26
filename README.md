@@ -26,8 +26,10 @@ Yo‘nalish va sanani tanlang. Poyezd va joy filterlari bilan kuzatuv yarating.
 - Kuzatuv yaratish, tahrirlash, pauza/davom ettirish va o‘chirish.
 - Poyezd, plaskart/kupe, pastki/yuqori, bokovoy va tezyurar klass filterlari.
 - Cheklangan goroutine pool: premium — 5 s, free — 60 s; Telegram xabarlari va dedup.
+- Admin panel: foydalanuvchilar, tariflar, Premium obunalar va monitoring statistikasi.
 
 > Monitoring’ni yoqish, API va filter qoidalari: **[MONITORING.md](MONITORING.md)**.
+> Admin ruxsatini berish va panelni ishga tushirish: **[ADMIN.md](ADMIN.md)**.
 
 ## Ishga tushirish
 

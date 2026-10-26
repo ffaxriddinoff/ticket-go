@@ -10,6 +10,7 @@ func NewUserResource(user models.User) *dto.ProfileResponse {
 		ID:          user.ID,
 		TelegramID:  user.TelegramID,
 		DisplayName: user.DisplayName,
+		IsAdmin:     user.IsAdmin,
 		PlanID:      user.PlanID,
 	}
 
