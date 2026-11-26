@@ -36,6 +36,7 @@ func (r *HealthController) Ready(ctx http.Context) http.Response {
                 AND to_regclass('plans') IS NOT NULL
                 AND to_regclass('watches') IS NOT NULL
                 AND to_regclass('monitoring_stats') IS NOT NULL
+                AND to_regclass('eticket_accounts') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM monitoring_stats WHERE id = 1)
                 AND EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = current_schema() AND table_name = 'users'

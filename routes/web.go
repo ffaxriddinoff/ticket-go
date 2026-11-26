@@ -1,10 +1,13 @@
 package routes
 
 import (
+	"strconv"
 	"ticket-backend/app/http/middleware"
 
 	"github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/contracts/route"
+	"github.com/goravel/framework/http/limit"
+	httpmiddleware "github.com/goravel/framework/http/middleware"
 	"github.com/goravel/framework/support"
 
 	"ticket-backend/app/facades"
@@ -12,6 +15,16 @@ import (
 )
 
 func Web() {
+	facades.Route().Recover(middleware.RecoverRequest)
+	facades.RateLimiter().For("eticket-login", func(ctx http.Context) http.Limit {
+		identity, _ := middleware.TelegramIdentityFromContext(ctx)
+		return limit.PerMinute(5).By("eticket-login:" + strconv.FormatInt(identity.TelegramID, 10)).
+			Response(func(ctx http.Context) {
+				_ = ctx.Response().Json(http.StatusTooManyRequests, http.Json{
+					"error": http.Json{"code": "eticket_rate_limited", "message": "Too many login attempts. Try again later."},
+				}).Abort()
+			})
+	})
 	Admin()
 	facades.Route().Get("/", func(ctx http.Context) http.Response {
 		return ctx.Response().View().Make("welcome.tmpl", map[string]any{
@@ -36,6 +49,8 @@ func Web() {
 		router.Get("/me", userController.Me)
 		router.Get("/plans", planController.Index)
 		router.Get("/eticket-account", eticketAccountController.Show)
+		router.Middleware(httpmiddleware.Throttle("eticket-login")).Post("/eticket-account", eticketAccountController.Store)
+		router.Delete("/eticket-account", eticketAccountController.Destroy)
 
 		router.Get("/stations", stationController.Index)
 		router.Get("/trains", trainController.Index)
