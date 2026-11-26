@@ -15,6 +15,7 @@ func Boot() contractsfoundation.Application {
 		WithSchedule(watchSchedule.Events).
 		WithRunners(watchSchedule.Runners).
 		WithMigrations(Migrations).
+		WithSeeders(Seeders).
 		WithRouting(func() {
 			routes.Web()
 			routes.Grpc()

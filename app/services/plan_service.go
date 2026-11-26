@@ -25,6 +25,52 @@ type PlanService struct{}
 
 func NewPlanService() *PlanService { return &PlanService{} }
 
+const defaultFreeWatchLimit = 1
+
+// The app remains usable before the administrator creates a Free tariff.
+func defaultFreePlan() models.Plan {
+	return models.Plan{Code: "free", Name: "Free", MaxWatches: defaultFreeWatchLimit, IsActive: true}
+}
+
+func freePlan(query orm.Query) (models.Plan, error) {
+	var plan models.Plan
+	err := query.Where("LOWER(code) = ?", "free").Where("is_active", true).OrderBy("id").First(&plan)
+	if err != nil {
+		return plan, err
+	}
+	if plan.ID == 0 {
+		plan = defaultFreePlan()
+	}
+	return plan, nil
+}
+
+func effectivePlan(query orm.Query, user models.User) (models.Plan, error) {
+	if user.HasActiveSubscription() {
+		return *user.Plan, nil
+	}
+	return freePlan(query)
+}
+
+func (s *PlanService) Effective(ctx context.Context, user models.User) (models.Plan, error) {
+	return effectivePlan(facades.Orm().WithContext(ctx).Query(), user)
+}
+
+func (s *PlanService) Active(ctx context.Context) ([]models.Plan, error) {
+	plans := make([]models.Plan, 0)
+	err := facades.Orm().WithContext(ctx).Query().Where("is_active", true).
+		OrderByRaw("CASE WHEN LOWER(code) = 'free' THEN 0 ELSE 1 END").
+		OrderBy("duration_days").OrderBy("id").Find(&plans)
+	if err != nil {
+		return nil, err
+	}
+	for _, plan := range plans {
+		if strings.EqualFold(plan.Code, "free") {
+			return plans, nil
+		}
+	}
+	return append([]models.Plan{defaultFreePlan()}, plans...), nil
+}
+
 func (s *PlanService) List(ctx context.Context) ([]models.Plan, error) {
 	plans := make([]models.Plan, 0)
 	err := facades.Orm().WithContext(ctx).Query().OrderBy("id").Find(&plans)

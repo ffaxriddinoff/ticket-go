@@ -12,11 +12,13 @@ import (
 
 type UserController struct {
 	userService *services.UserService
+	planService *services.PlanService
 }
 
 func NewUserController() *UserController {
 	return &UserController{
 		userService: services.NewUserService(),
+		planService: services.NewPlanService(),
 	}
 }
 
@@ -66,7 +68,14 @@ func (c *UserController) Me(ctx http.Context) http.Response {
 		})
 	}
 
+	plan, err := c.planService.Effective(ctx.Context(), *user)
+	if err != nil {
+		facades.Log().WithContext(ctx.Context()).Errorf("Load effective plan: %v", err)
+		return ctx.Response().Json(http.StatusInternalServerError, http.Json{
+			"error": http.Json{"code": "internal_error", "message": "Could not load user plan."},
+		})
+	}
 	return ctx.Response().Json(http.StatusOK, http.Json{
-		"data": resources.NewUserResource(*user),
+		"data": resources.NewUserResource(*user, plan),
 	})
 }

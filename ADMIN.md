@@ -37,13 +37,25 @@ Umumiy success/fail `monitoring_stats` jadvalidagi jami hisobdan olinadi; o‘ch
 
 ## Tarif va obuna qoidalari
 
+Boshlang‘ich tariflarni yaratish uchun `make seed-plans` (serverda yangi binary bilan `./ticket-backend artisan db:seed --seeder=PlanSeeder --force`) ishlating. Seeder mavjud tarif kodlarini o‘zgartirmaydi.
+
+| Tarif | Muddat (kun) | Faol watch | So‘m | Stars |
+| --- | ---: | ---: | ---: | ---: |
+| Free | 0 | 1 | 0 | 0 |
+| Start | 2 | 2 | 5 000 | 25 |
+| Plus | 7 | 3 | 12 000 | 60 |
+| Premium | 30 | 5 | 30 000 | 150 |
+
 - `free` — bepul tarifning o‘zgarmas kodi, muddati `0`. Boshqa kodlar pulli tarif sifatida ishlaydi, muddati `1–3650` kun.
 - Tarif kodi yaratilgandan keyin o‘zgarmaydi. Nomi, muddati, narxlari, kuzatuv limiti va faolligi tahrirlanadi.
 - Tarifni faolsizlantirish unga bog‘langan obunalarni ham faol emas deb hisoblashga olib keladi. Qayta faollashtirilganda hali muddati tugamagan obunalar yana ishlaydi.
 - **Premium berish** — muddatni hozirdan boshlaydi, avvalgi muddatni almashtiradi.
 - **Uzaytirish** — faol obunaning qolgan vaqtini saqlaydi. Tugagan bo‘lsa, hozirdan hisoblaydi. Parallel o‘zgarishlar transaction va qator lock’i bilan bajariladi.
-- **Bekor qilish** — obunani hozir tugatadi; tarif havolasi saqlanadi, keyin uzaytirish mumkin. Watch’lar o‘chmaydi yoki pauzaga tushmaydi; free monitoring tartibida davom etadi.
-- `max_watches` hozir tarif sozlamasi sifatida saqlanadi; watch yaratishga avtomatik limit qo‘yish hali ulanmagan. Narxlarni saqlash to‘lovni avtomatik yechmaydi.
+- **Bekor qilish** — obunani hozir tugatadi; tarif havolasi saqlanadi, keyin uzaytirish mumkin. Free limitiga sig‘gan eng eski faol watch’lar free monitoring tartibida davom etadi. Ortiqchalari pauzaga tushadi, lekin o‘chirilmaydi.
+- `max_watches` — faol, safari hali o‘tmagan kuzatuvlar limiti. Yaratish, davom ettirish va eskirgan faol kuzatuvni yangi sanaga ko‘chirishda tekshiriladi. Pauzadagi watch limitga kirmaydi. Tarif muddati tugasa yoki tarif limiti kamaytirilsa, rejalashtirilgan har daqiqalik tekshiruv ortiqchalarini pauzaga qo‘yadi.
+- Faol Free tarifi mavjud bo‘lmasa, standart Free limiti 1 ta. Faol Free tarifi yaratilgach limit uning qiymatidan olinadi. Narxlarni saqlash to‘lovni avtomatik yechmaydi.
+
+Foydalanuvchining `/plans` sahifasi `GET /api/v1/plans` orqali faol tariflarni ko‘rsatadi. `GET /api/v1/me` javobidagi `plan` amalda foydalanilayotgan tarif (muddati tugagan Premium o‘rniga Free). Standart Free tarifida `id: null`. Limitga yetgan yangi kuzatuv yoki davom ettirish so‘rovi `422 watch_limit_reached` qaytaradi.
 
 ## API
 

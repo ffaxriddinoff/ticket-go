@@ -38,6 +38,9 @@ func (s *WatchMonitorService) CheckActiveWatches(ctx context.Context, options ..
 			Where("trip_date < ?", carbon.Now().ToDateString()).Update(map[string]any{"is_active": false, "check_token": nil, "check_expires_at": nil}); err != nil {
 			return err
 		}
+		if err := reconcileWatchLimits(ctx); err != nil {
+			return err
+		}
 	}
 	var lastID uint
 	var failures []error

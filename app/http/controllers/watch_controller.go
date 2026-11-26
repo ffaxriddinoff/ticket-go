@@ -160,6 +160,8 @@ func (c *WatchController) failure(ctx http.Context, operation string, err error)
 		return watchError(ctx, http.StatusUnprocessableEntity, "invalid_route", "Select different valid stations.")
 	case errors.Is(err, services.ErrInvalidWatchFilters):
 		return watchError(ctx, http.StatusUnprocessableEntity, "invalid_filters", "Invalid watch filters.")
+	case errors.Is(err, services.ErrWatchLimitReached):
+		return watchError(ctx, http.StatusUnprocessableEntity, "watch_limit_reached", "Active watch limit reached.")
 	default:
 		facades.Log().WithContext(ctx.Context()).Errorf("%s: %v", operation, err)
 		return watchError(ctx, http.StatusInternalServerError, "internal_error", "Could not complete the watch request.")

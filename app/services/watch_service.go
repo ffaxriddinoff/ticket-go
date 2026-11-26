@@ -28,7 +28,16 @@ func (s *WatchService) Create(ctx context.Context, userID uint, input dto.Create
 	watch := models.Watch{UserID: userID, From: input.From, To: input.To,
 		TripDate: models.NewDate(carbon.ParseByFormat(input.TripDate, "Y-m-d")),
 		Filters:  input.Filters, IsActive: true, Revision: 1}
-	if err := facades.Orm().WithContext(ctx).Query().Create(&watch); err != nil {
+	if err := facades.Orm().WithContext(ctx).Transaction(func(tx orm.Query) error {
+		user, err := lockWatchOwner(tx, userID)
+		if err != nil {
+			return err
+		}
+		if err := ensureWatchSlot(tx, user); err != nil {
+			return err
+		}
+		return tx.Create(&watch)
+	}); err != nil {
 		return nil, err
 	}
 	return &watch, nil
@@ -69,14 +78,19 @@ func (s *WatchService) Update(ctx context.Context, userID, watchID uint, input d
 }
 
 func (s *WatchService) Delete(ctx context.Context, userID, watchID uint) error {
-	result, err := facades.Orm().WithContext(ctx).Query().Where("user_id", userID).Where("id", watchID).Delete(&models.Watch{})
-	if err != nil {
-		return err
-	}
-	if result.RowsAffected == 0 {
-		return ErrWatchNotFound
-	}
-	return nil
+	return facades.Orm().WithContext(ctx).Transaction(func(tx orm.Query) error {
+		if _, err := lockWatchOwner(tx, userID); err != nil {
+			return err
+		}
+		result, err := tx.Where("user_id", userID).Where("id", watchID).Delete(&models.Watch{})
+		if err != nil {
+			return err
+		}
+		if result.RowsAffected == 0 {
+			return ErrWatchNotFound
+		}
+		return nil
+	})
 }
 
 func (s *WatchService) Pause(ctx context.Context, userID, watchID uint) error {
@@ -102,14 +116,24 @@ func (s *WatchService) Resume(ctx context.Context, userID, watchID uint) error {
 func (s *WatchService) mutate(ctx context.Context, userID, watchID uint, change func(*models.Watch) error) (*models.Watch, error) {
 	var watch models.Watch
 	err := facades.Orm().WithContext(ctx).Transaction(func(tx orm.Query) error {
+		user, err := lockWatchOwner(tx, userID)
+		if err != nil {
+			return err
+		}
 		if err := tx.Where("user_id", userID).Where("id", watchID).LockForUpdate().First(&watch); err != nil {
 			return err
 		}
 		if watch.ID == 0 {
 			return ErrWatchNotFound
 		}
+		wasActive := consumesWatchSlot(watch)
 		if err := change(&watch); err != nil {
 			return err
+		}
+		if !wasActive && consumesWatchSlot(watch) {
+			if err := ensureWatchSlot(tx, user); err != nil {
+				return err
+			}
 		}
 		watch.Revision++
 		watch.CheckToken = nil

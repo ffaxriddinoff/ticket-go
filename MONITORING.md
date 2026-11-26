@@ -79,7 +79,9 @@ Bot foydalanuvchiga yozish huquqiga ega bo‘lishi kerak: foydalanuvchi botni oc
 
 Alohida cron, queue yoki worker jarayoni kerak emas: Goravel scheduler API jarayonining ichida ishlaydi. Premium har **5 soniyada**, free har **60 soniyada** batch sifatida tekshiriladi. Yangi watch navbatdagi batchda boshlanadi. `WATCH_MONITOR_ENABLED=false` — jadval o‘chiq; API va qo‘lda tekshirish ishlaydi.
 
-Premium mezoni: `users.plan_id` mavjud, plan faol, `plans.code != free` va `subscription_expires_at` kelajakda. Qolganlari free. Obuna berish/to‘lov API’si bu o‘zgarishga kirmaydi; mavjud plan va user maydonlari ishlatiladi.
+Premium mezoni: `users.plan_id` mavjud, plan faol, `plans.code != free` va `subscription_expires_at` kelajakda. Qolganlari free. Obunalarni admin paneldan boshqarish mumkin; to‘lov integratsiyasi hali ulanmagan.
+
+Faol va safari o‘tmagan kuzatuvlar soni amaldagi tarifning `max_watches` qiymati bilan cheklanadi. Yaratish/davom ettirish so‘rovlari foydalanuvchi qatori lock’i bilan bajariladi. Har daqiqalik batch tarif muddati tugashi yoki limit kamayishi oqibatida limitdan oshgan foydalanuvchilarni topib, eng eski faol kuzatuvlarni qoldiradi va ortiqchalarini pauzaga tushiradi.
 
 Ikki batch bir monitor obyektini ishlatadi va jami `WATCH_MONITOR_WORKERS` ta tekshiruv bilan cheklanadi (1–32). ID’lar 100 tadan o‘qiladi. Oldingi batch tugamasa ayni tier’ning keyingi tick’i o‘tkaziladi; katta yukda interval kafolatlangan yakunlash vaqti emas. Bir xil yo‘nalish/sana so‘rovlari birlashtiriladi; muvaffaqiyatli javob ikki soniya saqlanadi, keyingi premium tick’dan oldin eskiradi. Xatolar keshlanmaydi.
 

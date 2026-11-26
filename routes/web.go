@@ -26,12 +26,16 @@ func Web() {
 	stationController := controllers.NewStationController()
 	healthController := controllers.NewHealthController()
 	watchController := controllers.NewWatchController()
+	planController := controllers.NewPlanController()
+	eticketAccountController := controllers.NewEticketAccountController()
 
 	facades.Route().Get("/api/health", healthController.Health)
 	facades.Route().Get("/api/ready", healthController.Ready)
 
 	facades.Route().Middleware(&middleware.TelegramAuth{}).Prefix("/api/v1").Group(func(router route.Router) {
 		router.Get("/me", userController.Me)
+		router.Get("/plans", planController.Index)
+		router.Get("/eticket-account", eticketAccountController.Show)
 
 		router.Get("/stations", stationController.Index)
 		router.Get("/trains", trainController.Index)

@@ -15,7 +15,7 @@ DEPLOY_SERVICE ?= ticket-backend
 
 export DEPLOY_SSH DEPLOY_PORT DEPLOY_PATH DEPLOY_ARCH DEPLOY_SERVICE
 
-.PHONY: help run build tidy fmt vet artisan key-generate jwt-secret routes migrate-up migrate-status
+.PHONY: help run build tidy fmt vet artisan key-generate jwt-secret routes migrate-up migrate-status seed-plans
 .PHONY: setup-deploy check-arch check-deploy build-linux deploy upload restart status logs
 
 help: ## Mavjud buyruqlarni ko‘rsatish
@@ -129,3 +129,6 @@ migrate-up: ## Yangi migratsiyalarni qo‘llash
 
 migrate-status: ## Migratsiyalar holatini ko‘rish
 	$(ARTISAN) migrate:status
+
+seed-plans: ## Boshlang‘ich tariflarni qo‘shish
+	$(ARTISAN) db:seed --seeder=PlanSeeder

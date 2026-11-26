@@ -83,7 +83,7 @@ func (s *SubscriptionService) change(ctx context.Context, userID, planID uint, d
 			return err
 		}
 		user.Plan = &plan
-		return nil
+		return pauseOverflowWatches(tx, user)
 	})
 	if err != nil {
 		return nil, err
