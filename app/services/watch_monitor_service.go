@@ -105,6 +105,12 @@ func (s *WatchMonitorService) checkWatch(ctx context.Context, watchID uint, opti
 		if recorded {
 			return
 		}
+		if errors.Is(context.Cause(ctx), ErrMonitoringPaused) {
+			// An administrative pause is not a failed check and must not change
+			// last_checked_at, counters, or the user's last_check_error.
+			checkErr = nil
+			attempted = false
+		}
 		// Cleanup must still run if the request timed out. The token prevents an old
 		// worker from releasing a newer worker's lease after a restart/edit.
 		cleanup, cancel := context.WithTimeout(context.Background(), 3*time.Second)

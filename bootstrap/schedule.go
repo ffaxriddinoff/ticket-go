@@ -22,9 +22,13 @@ func (r *WatchSchedule) Events() []schedule.Event {
 	}
 	r.ctx, r.cancel = context.WithCancel(context.Background())
 	monitor := services.NewWatchMonitorService()
+	control := services.NewMonitoringControlService()
 	run := func(tier string) func() {
 		return func() {
-			if err := monitor.CheckActiveWatches(r.ctx, services.CheckOptions{Tier: tier, Notify: true}); err != nil && r.ctx.Err() == nil {
+			err := control.Run(r.ctx, func(ctx context.Context) error {
+				return monitor.CheckActiveWatches(ctx, services.CheckOptions{Tier: tier, Notify: true})
+			})
+			if err != nil && r.ctx.Err() == nil {
 				facades.Log().Errorf("watch batch failed: tier=%s error=%v", tier, err)
 			}
 		}

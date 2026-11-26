@@ -17,5 +17,6 @@ func Migrations() []schema.Migration {
 		&migrations.M20261025000001AddMonitoringStats{},
 		&migrations.M20261026000001AddUserAdminRole{},
 		&migrations.M20261126000001CreateEticketAccountsTable{},
+		&migrations.M20261126000002CreateMonitoringSettingsTable{},
 	}
 }

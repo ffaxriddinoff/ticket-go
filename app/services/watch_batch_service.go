@@ -89,6 +89,9 @@ func (s *WatchMonitorService) checkWatchesConcurrently(ctx context.Context, watc
 					return
 				}
 				if err := s.CheckWatch(ctx, id, option); err != nil {
+					if errors.Is(context.Cause(ctx), ErrMonitoringPaused) {
+						return
+					}
 					facades.Log().WithContext(ctx).Errorf("watch check failed: watch_id=%d error=%v", id, err)
 					mu.Lock()
 					failed++

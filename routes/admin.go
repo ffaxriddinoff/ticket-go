@@ -9,8 +9,11 @@ import (
 
 func Admin() {
 	controller := controllers.NewAdminController()
+	monitoring := controllers.NewAdminMonitoringController()
 	facades.Route().Middleware(&middleware.TelegramAuth{}, &middleware.AdminOnly{}).Prefix("/api/v1/admin").Group(func(router route.Router) {
 		router.Get("/dashboard", controller.Dashboard)
+		router.Get("/monitoring", monitoring.Show)
+		router.Patch("/monitoring", monitoring.Update)
 		router.Get("/users", controller.Users)
 		router.Get("/users/{id}", controller.User)
 		router.Get("/users/{id}/watches", controller.UserWatches)

@@ -28,12 +28,38 @@ Har bir admin API so‘rovi Telegram imzosini tekshiradi va `is_admin` qiymatini
 
 | Manzil | Imkoniyatlar |
 | --- | --- |
-| `/admin` | Foydalanuvchilar, faol obunalar, watch’lar, umumiy success/fail. Ko‘rinib turganda har 30 soniyada yangilanadi. |
+| `/admin` | Avtomatik monitoringni yoqish/o‘chirish, foydalanuvchilar, faol obunalar, watch’lar, umumiy success/fail. Hisoblar ko‘rinib turganda har 30 soniyada yangilanadi. |
 | `/admin/users` | Ism, username yoki Telegram ID bo‘yicha qidiruv; sahifalash; foydalanuvchi tafsilotlari va watch statistikasi. |
 | `/admin/plans` | Free/Premium tarif yaratish, tahrirlash, faollashtirish/faolsizlantirish. |
 | `/admin/subscriptions` | Foydalanuvchi tanlash, Premium berish, muddatni uzaytirish va bekor qilish. |
 
 Umumiy success/fail `monitoring_stats` jadvalidagi jami hisobdan olinadi; o‘chirilgan watch’larning oldingi tekshiruvlari ham saqlanadi. Foydalanuvchi statistikasi uning **mavjud watch’lari** yig‘indisidir. Mos joy topilmagan xatosiz tekshiruv ham success hisoblanadi.
+
+## Monitoring tugmasi
+
+`/admin` boshidagi **Monitoring** tugmasi faqat Premium’ning 5 soniyalik va
+Free’ning 1 daqiqalik avtomatik tekshiruvlarini boshqaradi. Holat
+`monitoring_settings` jadvalida saqlanadi; tugmani o‘zgartirish restart talab qilmaydi.
+
+Serverdagi scheduler uchun avvalgidek `.env`da `WATCH_MONITOR_ENABLED=true` bo‘lishi
+kerak. `false` bo‘lsa, scheduler ishga tushmaydi va panelda konfiguratsiya haqidagi
+izoh ko‘rinadi. Bunday serverda avval flag’ni yoqib, servisni bir marta qayta ishga
+tushiring. Yangi migratsiya boshlang‘ich panel holatini shu flag’dan oladi.
+
+O‘chirish davom etayotgan avtomatik batch’larning context’larini bekor qiladi va
+keyingi batch’larni o‘tkazib yuboradi. Bekor qilingan tekshiruvlar success/fail,
+`last_checked_at` va `last_check_error`ni o‘zgartirmaydi; lease tozalanadi. Watch’lar
+faol holatda saqlanadi, foydalanuvchiga yangi banner chiqmaydi. Allaqachon tashqi
+serverga yuborilgan so‘rovni ortga qaytarib bo‘lmaydi. Yoqilganda tekshiruvlar keyingi
+odatdagi jadvaldan davom etadi.
+
+Frontenddagi reys qidirish, E-ticket akkauntiga kirish, va `watch:check` /
+`check:watches` qo‘lda bajariladigan console buyruqlari ishlayveradi. Yangi batch
+boshlanishida sozlama bazadan o‘qiladi; o‘qish xatosida yangi batch boshlanmaydi.
+Panel holati ko‘rinib turganda har 15 soniyada hamda oynaga qaytilganda yangilanadi.
+Har o‘zgarishda admin ID va revision audit logga yoziladi. Hozirgi arxitekturadagi
+kabi scheduler’ni faqat bitta API instance’da yoqing; panelni ham shu instance’ga
+yo‘naltiring, shunda o‘chirish davom etayotgan batch’larni darhol bekor qiladi.
 
 ## Tarif va obuna qoidalari
 
@@ -64,6 +90,8 @@ Barcha yo‘llarning prefiksi `/api/v1/admin`. Header: `Authorization: tma <init
 | Method | Yo‘l | Vazifa |
 | --- | --- | --- |
 | GET | `/dashboard` | Umumiy hisoblar |
+| GET | `/monitoring` | Monitoring holati, server ruxsati, revision va oxirgi o‘zgarish vaqti |
+| PATCH | `/monitoring` | `{"enabled": false}` yoki `{"enabled": true}`; admin uchun avtomatik tekshiruvlarni boshqarish |
 | GET | `/users` | Foydalanuvchilar ro‘yxati |
 | GET | `/users/{id}` | Foydalanuvchi va watch hisoblari |
 | GET | `/users/{id}/watches` | Foydalanuvchining watch’lari |
